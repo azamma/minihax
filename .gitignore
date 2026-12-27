@@ -1,12 +1,1 @@
-# Meson build directories (any build* dir at repo root)
-/build*/
-
-.cache/
-*.o
-*.swp
-*.swo
-.DS_Store
-__pycache__/
-
-# clang static-analyzer output
-*.plist
+build/
