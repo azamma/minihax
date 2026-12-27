@@ -1,7 +1,7 @@
 English | [Español](README.es.md)
 
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="minihax: a coding agent small enough for a PSP. A drawing of the console shows the agent creating dice.py.">
+  <img src="assets/readme/hero.en.svg" width="100%" alt="minihax: a coding agent small enough for a PSP. A drawing of the console shows the agent creating dice.py.">
 </p>
 
 minihax is an agent that writes code for you and is small enough for a PSP. You ask for something in your own words, and
@@ -12,7 +12,7 @@ never uses more than 1 MB of memory.
 for the PSP. The picture above is a drawing, with a real session from the Mac, shortened.
 
 <p align="center">
-  <img src="assets/readme/how-it-works.svg" width="100%" alt="How it connects: the model talks to your program, your program talks to minihax, and minihax reads and writes in the project folder.">
+  <img src="assets/readme/how-it-works.en.svg" width="100%" alt="How it connects: the model talks to your program, your program talks to minihax, and minihax reads and writes in the project folder.">
 </p>
 
 minihax takes care of the conversation with the model and of the files. Your program provides the internet connection
