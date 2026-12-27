@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="324" viewBox="0 0 1200 324" role="img" aria-labelledby="title desc">
+<title id="title">How minihax connects to your program</title>
+<desc id="desc">The model talks to your program, which has the connection, the key and the screen. Your program talks to minihax, which runs the chat and reads and writes in the project folder.</desc>
+<rect width="1200" height="324" rx="20" fill="#E9E6DC"/>
+<rect x="48" y="64" width="190" height="196" rx="10" fill="#E9E6DC" stroke="#1B1C1E" stroke-width="3"/>
+<text x="72" y="108" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#1B1C1E" text-anchor="start" xml:space="preserve">Model</text>
+<text x="72" y="152" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#5D5A52" text-anchor="start" xml:space="preserve">Ollama or</text>
+<text x="72" y="186" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#5D5A52" text-anchor="start" xml:space="preserve">compatible</text>
+<rect x="350" y="64" width="220" height="196" rx="10" fill="#E9E6DC" stroke="#1B1C1E" stroke-width="3"/>
+<text x="374" y="108" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#1B1C1E" text-anchor="start" xml:space="preserve">Your program</text>
+<text x="374" y="152" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#5D5A52" text-anchor="start" xml:space="preserve">Internet</text>
+<text x="374" y="186" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#5D5A52" text-anchor="start" xml:space="preserve">Your key</text>
+<text x="374" y="220" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#5D5A52" text-anchor="start" xml:space="preserve">The screen</text>
+<rect x="682" y="64" width="200" height="196" rx="10" fill="#1B1C1E"/>
+<text x="706" y="108" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#F7F4EA" text-anchor="start" xml:space="preserve">minihax</text>
+<text x="706" y="152" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#D5D0C2" text-anchor="start" xml:space="preserve">The chat</text>
+<text x="706" y="186" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#D5D0C2" text-anchor="start" xml:space="preserve">The files</text>
+<text x="706" y="220" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#D5D0C2" text-anchor="start" xml:space="preserve">The limits</text>
+<rect x="994" y="64" width="158" height="196" rx="10" fill="#E9E6DC" stroke="#1B1C1E" stroke-width="3"/>
+<text x="1018" y="108" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#1B1C1E" text-anchor="start" xml:space="preserve">Project</text>
+<text x="1018" y="152" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#5D5A52" text-anchor="start" xml:space="preserve">The folder</text>
+<text x="1018" y="186" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22" font-weight="400" fill="#5D5A52" text-anchor="start" xml:space="preserve">you choose</text>
+<path d="M344 140H256" stroke="#1B1C1E" stroke-width="4"/><path d="M244 140l16 -9v18z" fill="#1B1C1E"/>
+<text x="294.0" y="126" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" font-weight="400" fill="#1B1C1E" text-anchor="middle" xml:space="preserve">request</text>
+<path d="M244 216H332" stroke="#C8401F" stroke-width="4"/><path d="M344 216l-16 -9v18z" fill="#C8401F"/>
+<text x="294.0" y="202" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" font-weight="400" fill="#C8401F" text-anchor="middle" xml:space="preserve">reply</text>
+<path d="M676 140H588" stroke="#1B1C1E" stroke-width="4"/><path d="M576 140l16 -9v18z" fill="#1B1C1E"/>
+<text x="626.0" y="126" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" font-weight="400" fill="#1B1C1E" text-anchor="middle" xml:space="preserve">request</text>
+<path d="M576 216H664" stroke="#C8401F" stroke-width="4"/><path d="M676 216l-16 -9v18z" fill="#C8401F"/>
+<text x="626.0" y="202" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" font-weight="400" fill="#C8401F" text-anchor="middle" xml:space="preserve">reply</text>
+<path d="M888 140H976" stroke="#1B1C1E" stroke-width="4"/><path d="M988 140l-16 -9v18z" fill="#1B1C1E"/>
+<text x="938.0" y="126" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" font-weight="400" fill="#1B1C1E" text-anchor="middle" xml:space="preserve">write</text>
+<path d="M988 216H900" stroke="#C8401F" stroke-width="4"/><path d="M888 216l16 -9v18z" fill="#C8401F"/>
+<text x="938.0" y="202" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" font-weight="400" fill="#C8401F" text-anchor="middle" xml:space="preserve">read</text>
+</svg>

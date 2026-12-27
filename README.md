@@ -1,56 +1,59 @@
-<p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="minihax: un agente de código que entra en una PSP. El dibujo de la consola muestra al agente creando dado.py.">
-</p>
-
-minihax es un agente que programa por vos y ocupa tan poco que entra en una PSP. Le pedís algo con tus palabras y va
-leyendo, creando y corrigiendo archivos en una carpeta hasta terminarlo. Es una pieza para meter adentro de tu propio
-programa en C, y nunca usa más de 1 MB de memoria.
-
-**¿Ya anda en la PSP?** Todavía no lo probamos en una consola de verdad. En la Mac funciona con Ollama, y para la PSP
-compila. La imagen de arriba es un dibujo, con una charla real de la Mac resumida.
+English | [Español](README.es.md)
 
 <p align="center">
-  <img src="assets/readme/como-funciona.svg" width="100%" alt="Cómo se conecta: el modelo habla con tu programa, tu programa habla con minihax, y minihax lee y escribe en la carpeta del proyecto.">
+  <img src="assets/readme/hero.svg" width="100%" alt="minihax: a coding agent small enough for a PSP. A drawing of the console shows the agent creating dice.py.">
 </p>
 
-minihax se encarga de la charla con el modelo y de los archivos. Tu programa pone la conexión a internet y la pantalla,
-así que tu clave nunca pasa por minihax.
+minihax is an agent that writes code for you and is small enough for a PSP. You ask for something in your own words, and
+it reads, creates and fixes files in one folder until it is done. It is a part you put inside your own C program, and it
+never uses more than 1 MB of memory.
 
-Sale de recortar [hax](https://github.com/OleksandrChekhovskyi/hax), el agente para la terminal de Oleksandr
-Chekhovskyi. Si lo que querés es programar desde la terminal, usá hax, que es mucho más completo.
+**Does it run on the PSP yet?** We have not tried it on a real console. It works on a Mac with Ollama, and it compiles
+for the PSP. The picture above is a drawing, with a real session from the Mac, shortened.
 
-## Probalo en tu compu
+<p align="center">
+  <img src="assets/readme/how-it-works.svg" width="100%" alt="How it connects: the model talks to your program, your program talks to minihax, and minihax reads and writes in the project folder.">
+</p>
 
-Necesitás un compilador de C, `make`, `curl` y un modelo que sepa usar herramientas. Si no configurás nada, busca un
-[Ollama](https://ollama.com) en tu máquina. También sirve cualquier servidor compatible con Chat Completions de OpenAI.
+minihax takes care of the conversation with the model and of the files. Your program provides the internet connection
+and the screen, so your key never goes through minihax.
+
+It is a cut-down version of [hax](https://github.com/OleksandrChekhovskyi/hax), the terminal agent by Oleksandr
+Chekhovskyi. If you want to code from a terminal, use hax: it does much more.
+
+## Try it on your computer
+
+You need a C compiler, `make`, `curl` and a model that can use tools. If you set nothing up, it looks for
+[Ollama](https://ollama.com) on your machine. Any server compatible with OpenAI's Chat Completions also works.
 
 ```sh
 git clone https://github.com/azamma/minihax.git
 cd minihax
 make
 mkdir demo
-MINIHAX_MODEL=<tu modelo> ./build/minihax demo "Creá dado.py, que tire un número al azar del 1 al 6"
+MINIHAX_MODEL=<your model> ./build/minihax demo "Create dice.py, which prints a random number from 1 to 6"
 ```
 
-Si no le pasás un pedido, los va leyendo de a uno por renglón y se acuerda de lo que venían hablando.
+If you don't give it a request, it reads them one per line and remembers what you were talking about.
 
-| Variable | Para qué es | Si no la ponés |
+| Variable | What it is for | If you leave it out |
 |---|---|---|
-| `MINIHAX_MODEL` | El modelo que querés usar | `deepseek-v4.1-flash:1214-cloud` |
-| `MINIHAX_URL` | La dirección completa del servidor | `http://127.0.0.1:11434/v1/chat/completions` |
-| `MINIHAX_KEY` | Tu clave, si el servidor la pide | No manda ninguna |
-| `MINIHAX_EXTRA` | Instrucciones tuyas para el modelo | No agrega nada |
+| `MINIHAX_MODEL` | The model you want to use | `deepseek-v4.1-flash:1214-cloud` |
+| `MINIHAX_URL` | The full address of the server | `http://127.0.0.1:11434/v1/chat/completions` |
+| `MINIHAX_KEY` | Your key, if the server asks for one | Sends none |
+| `MINIHAX_EXTRA` | Your own instructions for the model | Adds nothing |
 
-## Metelo en tu programa
+## Put it in your program
 
-Le decís qué carpeta puede tocar, qué modelo usar, cómo salir a internet y cómo mostrar el texto. Después le pedís cosas:
+You tell it which folder it may touch, which model to use, how to reach the internet and how to show text. Then you ask
+for things:
 
 ```c
 #include "minihax.h"
 #include <stdio.h>
 
-/* Mandá body al modelo y pasale a sink cada pedazo de la respuesta. Si sink no devuelve 0, cortá.
- * Devolvé el código HTTP, o un número negativo si falló la red. */
+/* Send body to the model and pass each piece of the reply to sink. If sink does not return 0, stop.
+ * Return the HTTP status, or a negative number if the network failed. */
 int my_post(void *user, const char *body, size_t n,
             int (*sink)(void *s, const char *p, size_t n), void *s);
 
@@ -63,95 +66,96 @@ static void show(void *user, int kind, const char *text)
 int main(void)
 {
     MinihaxHost host = {0};
-    host.root = "ms0:/PSP/minihax/demo"; /* la única carpeta que puede tocar */
-    host.model = "mi-modelo";
+    host.root = "ms0:/PSP/minihax/demo"; /* the only folder it may touch */
+    host.model = "my-model";
     host.post = my_post;
     host.event = show;
 
     Minihax *h = minihax_new(&host);
     if (!h) return 1;
-    if (minihax_ask(h, "Cambiá saludo.py para que diga Hola")) puts(minihax_error(h));
-    minihax_save(h, "ms0:/PSP/minihax/chat.json"); /* con minihax_load la retomás */
+    if (minihax_ask(h, "Change greet.py to say Hi")) puts(minihax_error(h));
+    minihax_save(h, "ms0:/PSP/minihax/chat.json"); /* minihax_load picks it up again */
     minihax_free(h);
     return 0;
 }
 ```
 
-En [`main.c`](main.c) tenés un ejemplo completo que sale a internet con `curl`. Todo lo que podés llamar está en
+[`main.c`](main.c) is a complete example that reaches the internet with `curl`. Everything you can call is in
 [`minihax.h`](minihax.h).
 
-Con `post` y `event` ya funciona. Si querés más, podés sumar:
+`post` and `event` are enough to get going. If you want more, you can add:
 
-| Función | Qué ganás |
+| Function | What you get |
 |---|---|
-| `stop` | Poder cancelar un pedido por la mitad |
-| `run` | Que el modelo pueda ejecutar comandos. Vos decidís dónde corren, por ejemplo en otra máquina |
-| `wait` | Que espere un poco antes de reintentar si el servidor está ocupado |
+| `stop` | Cancel a request halfway |
+| `run` | Let the model run commands. You decide where they run, for example on another machine |
+| `wait` | Wait a little before trying again when the server is busy |
 
-**Ojo si tu programa también usa cJSON.** minihax le cambia el manejo de memoria a cJSON para todo el programa. Usalos
-a los dos desde el mismo hilo, porque si no se pueden pisar.
+**Careful if your program also uses cJSON.** minihax changes how cJSON handles memory for the whole program. Use both
+from the same thread, or they can step on each other.
 
-### Para la PSP
+### For the PSP
 
-Instalá [pspdev](https://github.com/pspdev/pspdev), que ya trae cJSON, y corré:
+Install [pspdev](https://github.com/pspdev/pspdev), which already includes cJSON, and run:
 
 ```sh
-make psp PSPDEV=/ruta/a/pspdev
+make psp PSPDEV=/path/to/pspdev
 ```
 
-Después enlazá tu programa con `build/psp/libminihax.a` y `-lcjson`, en ese orden.
+Then link your program with `build/psp/libminihax.a` and `-lcjson`, in that order.
 
-## Qué puede hacer el modelo
+## What the model can do
 
-| Herramienta | Qué hace |
+| Tool | What it does |
 |---|---|
-| `list` | Mira qué hay en una carpeta |
-| `read` | Lee un archivo de texto |
-| `write` | Crea un archivo o lo reemplaza entero |
-| `edit` | Cambia una parte de un archivo |
-| `search` | Busca un texto en todo el proyecto, sin importar las mayúsculas |
-| `run` | Ejecuta un comando, solo si tu programa le da cómo |
+| `list` | Looks at what is in a folder |
+| `read` | Reads a text file |
+| `write` | Creates a file, or replaces all of it |
+| `edit` | Changes part of a file |
+| `search` | Finds text anywhere in the project, ignoring case |
+| `run` | Runs a command, only if your program gives it a way to |
 
-Con los archivos no puede salir de la carpeta que le diste: si lo intenta, minihax se lo rechaza. Con `run` es
-distinto, porque ahí los límites los ponés vos.
+With files, it cannot leave the folder you gave it: if it tries, minihax refuses. `run` is different, because there you
+set the limits.
 
-Si el programa se corta mientras guarda un archivo, la próxima vez que lo use recupera la versión vieja o la nueva. En
-la PSP, si lo que se corta es la batería, eso no está garantizado.
+If the program dies while saving a file, the next time it uses that file it recovers the old version or the new one. On
+the PSP, if it is the battery that dies, that is not guaranteed.
 
-Si dejás un `AGENTS.md` en la carpeta con indicaciones, lo tiene en cuenta. Que sea corto, porque solo lee el principio.
+If you leave an `AGENTS.md` with instructions in the folder, it takes them into account. Keep it short, because it only
+reads the beginning.
 
-## Hasta dónde llega
+## How far it goes
 
-| Qué | Máximo |
+| What | Maximum |
 |---|---|
-| Memoria, contando cJSON | 1 MB |
-| Idas y vueltas con el modelo por pedido | 40 |
-| Herramientas por respuesta | 8 |
-| Tamaño de un archivo para leerlo o editarlo | 64 KB |
-| Tu mensaje, y cada respuesta | 32 KB |
-| Lo que devuelve una herramienta, y lo que recibe | 16 KB |
-| Charla guardada | 256 KB |
+| Memory, including cJSON | 1 MB |
+| Round trips to the model per request | 40 |
+| Tools per reply | 8 |
+| Size of a file to read or edit | 64 KB |
+| Your message, and each reply | 32 KB |
+| What a tool returns, and what it receives | 16 KB |
+| Saved chat | 256 KB |
 
-Si la charla se hace muy larga, se va olvidando de lo más viejo. Tu último mensaje no lo pierde nunca. Los números se
-cambian en `minihax.h` y en `internal.h`.
+If the chat gets very long, it starts forgetting the oldest parts. It never loses your last message. You can change the
+numbers in `minihax.h` and `internal.h`.
 
-## Si querés tocar el código
+## If you want to work on the code
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `make test` | Corre las pruebas, sin internet |
-| `make psp` | Compila para la PSP |
-| `make e2e` | Lo prueba con un modelo de verdad. Te gasta cuota |
+| `make test` | Runs the tests, without internet |
+| `make psp` | Compiles for the PSP |
+| `make e2e` | Tries it with a real model. Uses up your quota |
 
-| Archivo | Qué tiene | De qué parte de hax viene |
+| File | What is in it | Which part of hax it comes from |
 |---|---|---|
-| `agent.c` | La charla, los reintentos, guardar y retomar | `agent_loop.c`, `agent_core.c`, `turn.c`, `compact.c`, `providers/chat_body.c`, `system/fs.c` |
-| `stream.c` | La lectura de la respuesta a medida que llega | `transport/sse.c`, `providers/chat_events.c`, `text/utf8_sanitize.c` |
-| `tools.c` | Las herramientas y el control de la carpeta | `tools/{read,write,edit}.c`, `tools/output_cap.c`, `tools/path_preprocess.c` |
+| `agent.c` | The chat, retries, saving and loading | `agent_loop.c`, `agent_core.c`, `turn.c`, `compact.c`, `providers/chat_body.c`, `system/fs.c` |
+| `stream.c` | Reading the reply as it arrives | `transport/sse.c`, `providers/chat_events.c`, `text/utf8_sanitize.c` |
+| `tools.c` | The tools and the folder checks | `tools/{read,write,edit}.c`, `tools/output_cap.c`, `tools/path_preprocess.c` |
 
-El hax original completo sigue en el historial de este repo, hasta el commit `8db3f4b`.
+The full original hax is still in this repo's history, up to commit `8db3f4b`.
 
-## Licencia
+## Licence
 
-MIT, igual que hax: usalo para lo que quieras, dejando el aviso de [`LICENSE`](LICENSE). cJSON también es MIT y tiene
-[su propio aviso](vendor/cjson/LICENSE).
+MIT, the same as hax: use it for whatever you want, keeping the notice in [`LICENSE`](LICENSE). cJSON is also MIT and
+has [its own notice](vendor/cjson/LICENSE).
