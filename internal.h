@@ -22,11 +22,13 @@
 #define MINIHAX_TEXT_MAX        (32 * 1024 - 1)
 #define MINIHAX_TOOL_CALLS_MAX  8
 #define MINIHAX_PATH_MAX        512
-#define MINIHAX_SYSTEM_MAX      900
+#define MINIHAX_SYSTEM_MAX      1100
 #define MINIHAX_PATTERN_MAX     256
 #define MINIHAX_JSON_DEPTH      16
 #define MINIHAX_READ_MAX_LINES  2000
 #define MINIHAX_EDIT_FILE_MAX   (64 * 1024)
+#define MINIHAX_WEB_RESULTS     5
+#define MINIHAX_WEB_MAX         (512 * 1024) /* bytes of one web reply to go through before hanging up */
 #define MINIHAX_LOAD_MAX        (256 * 1024)
 #define MINIHAX_STREAM_RESERVE  (384 * 1024)
 #define MINIHAX_TRIM_MARKER     "[tool result omitted to save memory]"

@@ -217,10 +217,17 @@ static char *tool_read(Minihax *h, cJSON *a)
     hx_buf_free(&buf);
     return out.p ? out.p : errf("error: offset %ld past EOF", offset);
 }
+/* AGENTS.md goes into the prompt of every later chat, so with the web on a hostile page could plant itself there. */
+static int is_guarded(Minihax *h, const char *full)
+{
+    size_t n = strlen(full);
+    return h->host.web && n >= 10 && !strcasecmp(full + n - 10, "/AGENTS.md");
+}
 static char *tool_write(Minihax *h, cJSON *a)
 {
     const char *raw, *content = jstr(a, "content"); char full[MINIHAX_PATH_MAX], *er;
     if (path_arg(h, a, NULL, &raw, full, &er)) return er;
+    if (is_guarded(h, full)) return errf("error: only the person can change AGENTS.md while the web is on");
     if (!content) return errf("error: missing or invalid 'content' argument");
     struct stat st; hx_file_recover(full);
     if (!stat(full, &st) && !S_ISREG(st.st_mode)) return errf("error: target is not a regular file");
@@ -244,6 +251,7 @@ static char *tool_edit(Minihax *h, cJSON *a)
     const char *raw, *old_s = jstr(a, "old_string"), *new_s = jstr(a, "new_string");
     char full[MINIHAX_PATH_MAX], *er;
     if (path_arg(h, a, NULL, &raw, full, &er)) return er;
+    if (is_guarded(h, full)) return errf("error: only the person can change AGENTS.md while the web is on");
     if (!old_s || !new_s) return errf("error: missing or invalid edit arguments");
     cJSON *ra = jget(a, "replace_all");
     if (ra && !cJSON_IsBool(ra)) return errf("error: bad replace_all");
@@ -363,6 +371,46 @@ static char *tool_run(Minihax *h, cJSON *a)
     if (bad) { hx_buf_free(&out); return NULL; }
     return out.p;
 }
+/* A web reply on its way to the model: its JSON as it comes, with long strings cut, so a page of any size fits. */
+typedef struct { Minihax *h; HxBuf out; size_t max, len, seen; int str, esc, cut, bad; } Web;
+static int web_sink(void *arg, const char *p, size_t n)
+{
+    Web *w = arg;
+    if (hx_stopped(w->h) || (w->seen += n) > MINIHAX_WEB_MAX) return 1;
+    for (; n; n--, p++) {
+        int was = w->cut;
+        if (!w->str) { w->str = *p == '"'; w->len = 0; }
+        else if (w->esc) w->esc = w->esc == 5 ? (*p == 'u' ? 4 : 0) : w->esc - 1; /* \n, or \u and four digits */
+        else if (*p == '"') w->str = w->cut = 0;
+        else {
+            if (*p == '\\') w->esc = 5;
+            if (((unsigned char)*p & 0xC0) != 0x80) w->cut = w->len >= w->max; /* never inside a letter */
+        }
+        w->len++;
+        if (w->cut && was) continue;
+        int full = w->out.len > MINIHAX_TOOL_RESULT_MAX - 64;
+        w->bad = w->cut || full ? hx_buf_append(&w->out, "[...]", 5) : hx_buf_append(&w->out, p, 1);
+        if (w->bad || full) return 1;
+    }
+    return 0;
+}
+static char *tool_web(Minihax *h, const char *name, cJSON *a)
+{
+    int fetch = !strcmp(name, "web_fetch");
+    const char *key = fetch ? "url" : "query", *v = jstr(a, key);
+    if (!v || !*v) return errf("error: missing or invalid '%s' argument", key);
+    cJSON *b = cJSON_CreateObject();
+    char *body = cJSON_AddStringToObject(b, key, v) &&
+                 (fetch || cJSON_AddNumberToObject(b, "max_results", MINIHAX_WEB_RESULTS)) ? cJSON_PrintUnformatted(b) : NULL;
+    cJSON_Delete(b);
+    if (!body) return NULL;
+    Web w = {.h = h, .max = fetch ? 12000 : 2500};
+    int st = h->host.web(h->host.user, name, body, strlen(body), web_sink, &w);
+    hx_free(body);
+    if (!w.bad && st >= 200 && st <= 299) return w.out.p ? w.out.p : hx_strdup("");
+    hx_buf_free(&w.out);
+    return w.bad ? NULL : st > 0 ? errf("error: the web service answered HTTP %d", st) : errf("error: no answer from the web");
+}
 static char *cap_result(char *r)
 {
     if (!r) return NULL;
@@ -384,9 +432,12 @@ static char *cap_result(char *r)
 char *hx_tool_run(Minihax *h, const char *name, const char *args_json)
 {
     if (!name) name = "";
+    int web = h->host.web && (!strcmp(name, "web_search") || !strcmp(name, "web_fetch"));
+    if (!h->root && !web) return errf("error: this chat has no tools for files or commands");
     cJSON *args = hx_parse(args_json && *args_json ? args_json : "{}");
     if (!cJSON_IsObject(args)) { cJSON_Delete(args); return errf("error: arguments must be a JSON object"); }
-    char *r = !strcmp(name, "list") ? tool_list(h, args)
+    char *r = web ? tool_web(h, name, args)
+            : !strcmp(name, "list") ? tool_list(h, args)
             : !strcmp(name, "read") ? tool_read(h, args)
             : !strcmp(name, "write") ? tool_write(h, args)
             : !strcmp(name, "edit") ? tool_edit(h, args)
@@ -416,8 +467,20 @@ char *hx_tool_run(Minihax *h, const char *name, const char *args_json)
     "{\"type\":\"function\",\"function\":{\"name\":\"run\",\"description\":\"Run command on host; returns output and exit code.\"," \
     "\"parameters\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}}," \
     "\"required\":[\"command\"]}}}"
+#define WEB_TOOLS_JSON \
+    "{\"type\":\"function\",\"function\":{\"name\":\"web_search\",\"description\":\"Search the web; returns title, URL and " \
+    "text of a few pages.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"}}," \
+    "\"required\":[\"query\"]}}}," \
+    "{\"type\":\"function\",\"function\":{\"name\":\"web_fetch\",\"description\":\"Read the text and links of one web page.\"," \
+    "\"parameters\":{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}}}"
 int hx_tools_add_schemas(Minihax *h, cJSON *body)
 {
-    const char *t = h->host.run ? "[" TOOLS_JSON "," RUN_TOOL_JSON "]" : "[" TOOLS_JSON "]";
-    return cJSON_AddRawToObject(body, "tools", t) ? 0 : -1;
+    if (!h->root && !h->host.web) return 0;
+    char *t = hx_alloc(sizeof(TOOLS_JSON RUN_TOOL_JSON WEB_TOOLS_JSON) + 4);
+    if (!t) return -1;
+    sprintf(t, "[%s%s%s%s]", h->root ? TOOLS_JSON : "", h->root && h->host.run ? "," RUN_TOOL_JSON : "",
+            h->root && h->host.web ? "," : "", h->host.web ? WEB_TOOLS_JSON : "");
+    int ok = cJSON_AddRawToObject(body, "tools", t) != NULL;
+    hx_free(t);
+    return ok ? 0 : -1;
 }

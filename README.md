@@ -90,6 +90,9 @@ int main(void)
 | `stop` | Cancel a request halfway |
 | `run` | Let the model run commands. You decide where they run, for example on another machine |
 | `wait` | Wait a little before trying again when the server is busy |
+| `web` | Let the model search the web and read pages, through [Ollama's API](https://docs.ollama.com/capabilities/web-search) and its key |
+
+If you leave `root` as `NULL`, you get a plain chat that touches no files.
 
 **Careful if your program also uses cJSON.** minihax changes how cJSON handles memory for the whole program. Use both
 from the same thread, or they can step on each other.
@@ -114,9 +117,15 @@ Then link your program with `build/psp/libminihax.a` and `-lcjson`, in that orde
 | `edit` | Changes part of a file |
 | `search` | Finds text anywhere in the project, ignoring case |
 | `run` | Runs a command, only if your program gives it a way to |
+| `web_search` | Searches the web, only if your program gives it a way to |
+| `web_fetch` | Reads the text of a page, under the same condition |
 
 With files, it cannot leave the folder you gave it: if it tries, minihax refuses. `run` is different, because there you
 set the limits.
+
+With the web on, a page could try to trick the model into sending what is in your files somewhere else. Leave it off for
+folders with private things. While it is on, the model cannot change `AGENTS.md`, so a page cannot leave instructions
+there for later chats.
 
 If the program dies while saving a file, the next time it uses that file it recovers the old version or the new one. On
 the PSP, if it is the battery that dies, that is not guaranteed.

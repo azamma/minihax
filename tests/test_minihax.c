@@ -1190,7 +1190,7 @@ static void test_fixture_and_utf8(void)
             CHECK(cJSON_IsArray(msgs) && cJSON_GetArraySize(msgs) >= 4, "messages present");
             cJSON *sys = cJSON_GetArrayItem(msgs, 0);
             const char *sp = jstr(sys, "content");
-            CHECK(sp && strlen(sp) < 900, "system prompt under 900 chars");
+            CHECK(sp && strlen(sp) < MINIHAX_SYSTEM_MAX, "system prompt under its cap");
             CHECK(contains(sp, "PSP") && contains(sp, "brief") && contains(sp, "shell") &&
                       contains(sp, "never claim that code was run"),
                   "system prompt contents");
@@ -1281,10 +1281,9 @@ static void test_fixture_and_utf8(void)
         cJSON *req = cJSON_Parse(m.last_body);
         cJSON *msgs = cJSON_GetObjectItemCaseSensitive(req, "messages");
         const char *sp = jstr(cJSON_GetArrayItem(msgs, 0), "content");
-        CHECK(sp && strlen(sp) < 900, "AGENTS prompt still under 900");
+        CHECK(sp && strlen(sp) < MINIHAX_SYSTEM_MAX, "AGENTS prompt still under its cap");
         CHECK(contains(sp, "RULE-ALPHA"), "AGENTS.md included");
         CHECK(contains(sp, "EXTRA-RULE"), "extra system prompt included");
-        CHECK(sp && strlen(sp) > 0 && strlen(sp) < 900, "capped prompt length");
         cJSON_Delete(req);
         minihax_free(h);
         mock_reset(&m);
@@ -1584,7 +1583,7 @@ static void test_review_fixes(void)
     int tool_count = 0;
     if (la) {
         const char *sp = jstr(cJSON_GetArrayItem(la, 0), "content");
-        CHECK(sp && strlen(sp) < 900, "loaded system prompt capped");
+        CHECK(sp && strlen(sp) < MINIHAX_SYSTEM_MAX, "loaded system prompt capped");
         for (int i = 0; i < cJSON_GetArraySize(la); i++)
             if (jstr(cJSON_GetArrayItem(la, i), "role") &&
                 strcmp(jstr(cJSON_GetArrayItem(la, i), "role"), "tool") == 0)
@@ -1642,7 +1641,7 @@ static void test_review_fixes(void)
     minihax_free(h4);
     mock_reset(&m);
 
-    /* prompt sanitizes extra/AGENTS invalid bytes and stays valid under 900 */
+    /* prompt sanitizes extra/AGENTS invalid bytes and stays valid under its cap */
     char root4[256], ag[512];
     CHECK(new_root(root4, sizeof(root4)) != NULL, "mkdtemp prompt clean");
     snprintf(ag, sizeof(ag), "%s/AGENTS.md", root4);
@@ -1662,7 +1661,7 @@ static void test_review_fixes(void)
     cJSON *pq = cJSON_Parse(m.last_body);
     const char *psp = jstr(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(pq, "messages"), 0),
                               "content");
-    CHECK(psp && strlen(psp) < 900 && utf8_ok(psp, strlen(psp)), "prompt valid utf8 under 900");
+    CHECK(psp && strlen(psp) < MINIHAX_SYSTEM_MAX && utf8_ok(psp, strlen(psp)), "prompt valid utf8 under its cap");
     CHECK(psp && contains(psp, "EXTRA-") && contains(psp, "bad agents"), "extra and agents kept");
     cJSON_Delete(pq);
     minihax_free(h5);
@@ -1782,6 +1781,108 @@ static void test_streaming_and_limits(void)
     mock_reset(&m);
 }
 
+/* A chat with no folder, what the tool event says, and an old chat shown again. */
+static void test_app_side(void)
+{
+    Mock m = {0};
+    Minihax *h = make_hax(&m, NULL, NULL, 0);
+    CHECK(h != NULL, "a chat needs no folder");
+    push_text(&m, "hola", 50);
+    CHECK(minihax_ask(h, "hi") == 0, "chat without a folder");
+    cJSON *b = cJSON_CreateObject();
+    CHECK(!hx_tools_add_schemas(h, b) && !jget(b, "tools"), "and offers no tools");
+    cJSON_Delete(b);
+    CHECK(do_tool(&m, h, "write", "{\"path\":\"a.txt\",\"content\":\"x\"}") == 0, "a tool call there");
+    CHECK(contains(last_result(&m), "no tools"), "is refused");
+    minihax_free(h);
+    mock_reset(&m);
+
+    char root[64], chat[96];
+    new_root(root, sizeof(root));
+    snprintf(chat, sizeof(chat), "%s.json", root);
+    h = make_hax(&m, root, NULL, 0);
+    CHECK(do_tool(&m, h, "write", "{\"path\":\"src/a.txt\",\"content\":\"x\"}") == 0, "write");
+    CHECK(any_event_contains(&m, MINIHAX_TOOL, "write: src/a.txt"), "the event names the file");
+    CHECK(minihax_save(h, chat) == 0, "saved");
+    minihax_free(h);
+    clear_events(&m);
+    h = make_hax(&m, root, NULL, 0);
+    CHECK(minihax_load(h, chat) == 0, "loaded");
+    minihax_replay(h);
+    CHECK(m.nevents >= 3 && m.kinds[0] == MINIHAX_USER && m.kinds[1] == MINIHAX_TOOL &&
+          !strcmp(m.texts[1], "write: src/a.txt") && count_kind(&m, MINIHAX_TEXT) >= 1, "replayed in order");
+    minihax_free(h);
+    remove(chat);
+    mock_reset(&m);
+}
+
+/* The web tools: what is asked, and how a long reply is cut. */
+static int web_status;
+static char web_asked[300];
+static Str web_reply;
+static int mock_web(void *user, const char *tool, const char *body, size_t n,
+                    int (*sink)(void *s, const char *p, size_t n), void *s)
+{
+    (void)user;
+    snprintf(web_asked, sizeof(web_asked), "%s %.*s", tool, (int)n, body);
+    for (size_t i = 0; i < web_reply.len; i += 7) /* small pieces: escapes and letters arrive split */
+        if (sink(s, web_reply.p + i, web_reply.len - i < 7 ? web_reply.len - i : 7)) break;
+    return web_status;
+}
+static void test_web(void)
+{
+    Mock m = {0};
+    MinihaxHost host = {.model = "m", .user = &m, .post = mock_post, .event = mock_event, .web = mock_web};
+    Minihax *h = minihax_new(&host);
+    cJSON *b = cJSON_CreateObject();
+    CHECK(!hx_tools_add_schemas(h, b), "schemas");
+    char *s = cJSON_PrintUnformatted(b);
+    cJSON *t = hx_parse(s);
+    CHECK(cJSON_GetArraySize(jget(t, "tools")) == 2 && contains(s, "web_fetch"), "a chat without files has just the web");
+    cJSON_Delete(t); hx_free(s); cJSON_Delete(b);
+
+    web_status = 200;
+    st_puts(&web_reply, "{\"results\":[{\"title\":\"One\",\"content\":\"");
+    for (int i = 0; i < 3000; i++) st_puts(&web_reply, "\xc3\xb1\\u00f1\\\"\\\\");
+    st_puts(&web_reply, "\"},{\"title\":\"Two\",\"content\":\"short\"}]}");
+    CHECK(do_tool(&m, h, "web_search", "{\"query\":\"a \\\"b\\\"\"}") == 0, "a search");
+    CHECK(!strcmp(web_asked, "web_search {\"query\":\"a \\\"b\\\"\",\"max_results\":5}"), "asks for it");
+    CHECK(any_event_contains(&m, MINIHAX_TOOL, "web_search: a \"b\""), "the event says what is searched");
+    t = hx_parse(last_result(&m));
+    cJSON *r = jget(t, "results");
+    const char *c = jstr(cJSON_GetArrayItem(r, 0), "content");
+    CHECK(c && strlen(c) < 2600 && !strcmp(c + strlen(c) - 5, "[...]"), "a long text is cut and still valid JSON");
+    c = jstr(cJSON_GetArrayItem(r, 1), "content");
+    CHECK(c && !strcmp(c, "short"), "and the next result is whole");
+    cJSON_Delete(t);
+
+    free_str(&web_reply);
+    st_puts(&web_reply, "{\"links\":[");
+    for (int i = 0; i < 5000; i++) st_puts(&web_reply, "\"https://example.com\",");
+    CHECK(do_tool(&m, h, "web_fetch", "{\"url\":\"https://example.com\"}") == 0, "a page");
+    CHECK(!strcmp(web_asked, "web_fetch {\"url\":\"https://example.com\"}"), "asks for the page");
+    CHECK(strlen(last_result(&m)) <= MINIHAX_TOOL_RESULT_MAX && contains(last_result(&m), "[...]"), "many strings are cut too");
+
+    web_status = 429;
+    CHECK(do_tool(&m, h, "web_fetch", "{\"url\":\"x\"}") == 0 && contains(last_result(&m), "HTTP 429"), "an HTTP error");
+    web_status = -1;
+    CHECK(do_tool(&m, h, "web_fetch", "{\"url\":\"x\"}") == 0 && contains(last_result(&m), "no answer"), "no network");
+    CHECK(do_tool(&m, h, "web_fetch", "{\"url\":5}") == 0 && contains(last_result(&m), "invalid 'url'"), "a bad argument");
+    CHECK(do_tool(&m, h, "read", "{\"path\":\"a\"}") == 0 && contains(last_result(&m), "no tools for files"), "files stay out");
+    minihax_free(h);
+    /* AGENTS.md goes into every later chat: a page must not get the model to write it */
+    char root[64];
+    new_root(root, sizeof(root));
+    host.root = root;
+    h = minihax_new(&host);
+    CHECK(do_tool(&m, h, "write", "{\"path\":\".//agents.MD\",\"content\":\"x\"}") == 0 && contains(last_result(&m), "only the person"), "AGENTS.md is not written");
+    CHECK(do_tool(&m, h, "edit", "{\"path\":\"AGENTS.md\",\"old_string\":\"a\",\"new_string\":\"b\"}") == 0 && contains(last_result(&m), "only the person"), "nor edited");
+    CHECK(do_tool(&m, h, "write", "{\"path\":\"MYAGENTS.md\",\"content\":\"x\"}") == 0 && contains(last_result(&m), "wrote"), "other files are");
+    minihax_free(h);
+    free_str(&web_reply);
+    mock_reset(&m);
+}
+
 /* Findings of the security audit. */
 static void test_audit(void)
 {
@@ -1857,6 +1958,8 @@ static void test_audit(void)
 
 int main(void)
 {
+    test_app_side();
+    test_web();
     test_audit();
     test_paths();
     test_recovery();

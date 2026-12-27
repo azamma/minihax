@@ -22,10 +22,9 @@ typedef struct {
 } Cli;
 
 /* Body and headers go through private files, so the key never shows in the process list. */
-static int cli_post(void *user, const char *body, size_t n,
+static int cli_send(Cli *c, const char *url, const char *body, size_t n,
                     int (*sink)(void *s, const char *p, size_t n), void *sink_arg)
 {
-    Cli *c = user;
     char hdr[] = "/tmp/minihax_XXXXXX", data[] = "/tmp/minihax_XXXXXX", at[40];
     int hfd = mkstemp(hdr), dfd = mkstemp(data), out[2] = {-1, -1};
     FILE *in = tmpfile();
@@ -37,7 +36,7 @@ static int cli_post(void *user, const char *body, size_t n,
         rewind(in);
         snprintf(at, sizeof(at), "@%s", data);
         char *argv[] = {"curl", "-sSN", "--max-time", "180", "-D", hdr, "-H", "@-",
-                        "--data-binary", at, (char *)c->url, NULL};
+                        "--data-binary", at, (char *)url, NULL};
         posix_spawn_file_actions_t fa;
         posix_spawn_file_actions_init(&fa);
         posix_spawn_file_actions_adddup2(&fa, fileno(in), STDIN_FILENO);
@@ -78,6 +77,19 @@ static int cli_post(void *user, const char *body, size_t n,
     }
     unlink(hdr);
     return status;
+}
+
+static int cli_post(void *user, const char *body, size_t n,
+                    int (*sink)(void *s, const char *p, size_t n), void *s)
+{
+    return cli_send(user, ((Cli *)user)->url, body, n, sink, s);
+}
+static int cli_web(void *user, const char *tool, const char *body, size_t n,
+                   int (*sink)(void *s, const char *p, size_t n), void *s)
+{
+    char url[64];
+    snprintf(url, sizeof(url), "https://ollama.com/api/%s", tool);
+    return cli_send(user, url, body, n, sink, s);
 }
 
 /* The model must not drive the terminal: control bytes other than newline and tab show as '?'. */
@@ -134,6 +146,8 @@ int main(int argc, char **argv)
     host.post = cli_post;
     host.event = cli_event;
     host.wait = cli_wait;
+    if (cli.key && !strncmp(cli.url, "https://ollama.com/", 19)) /* the key is Ollama's */
+        host.web = cli_web;
     Minihax *h = minihax_new(&host);
     if (!h) {
         fprintf(stderr, "cannot create agent\n");

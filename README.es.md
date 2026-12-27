@@ -89,6 +89,9 @@ Con `post` y `event` ya funciona. Si querés más, podés sumar:
 | `stop` | Poder cancelar un pedido por la mitad |
 | `run` | Que el modelo pueda ejecutar comandos. Vos decidís dónde corren, por ejemplo en otra máquina |
 | `wait` | Que espere un poco antes de reintentar si el servidor está ocupado |
+| `web` | Que el modelo pueda buscar en la web y leer páginas, con la [API de Ollama](https://docs.ollama.com/capabilities/web-search) y su clave |
+
+Si dejás `root` en `NULL`, tenés una charla común que no toca archivos.
 
 **Ojo si tu programa también usa cJSON.** minihax le cambia el manejo de memoria a cJSON para todo el programa. Usalos
 a los dos desde el mismo hilo, porque si no se pueden pisar.
@@ -113,9 +116,15 @@ Después enlazá tu programa con `build/psp/libminihax.a` y `-lcjson`, en ese or
 | `edit` | Cambia una parte de un archivo |
 | `search` | Busca un texto en todo el proyecto, sin importar las mayúsculas |
 | `run` | Ejecuta un comando, solo si tu programa le da cómo |
+| `web_search` | Busca en la web, solo si tu programa le da cómo |
+| `web_fetch` | Lee el texto de una página, con la misma condición |
 
 Con los archivos no puede salir de la carpeta que le diste: si lo intenta, minihax se lo rechaza. Con `run` es
 distinto, porque ahí los límites los ponés vos.
+
+Con la web activada, una página podría engañar al modelo para que mande afuera lo que hay en tus archivos. No la actives
+en carpetas con cosas privadas. Mientras está activada, el modelo no puede cambiar `AGENTS.md`, así una página no puede
+dejar ahí indicaciones para otras charlas.
 
 Si el programa se corta mientras guarda un archivo, la próxima vez que lo use recupera la versión vieja o la nueva. En
 la PSP, si lo que se corta es la batería, eso no está garantizado.
