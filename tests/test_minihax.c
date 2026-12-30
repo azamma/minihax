@@ -1929,6 +1929,23 @@ static void test_audit(void)
         hx_free(r);
     }
 
+    /* a repository's own files are out of reach, however FAT may spell them */
+    snprintf(p, sizeof(p), "%s/.git", root);
+    CHECK(!mkdir(p, 0777), "make .git");
+    snprintf(p, sizeof(p), "%s/.git/config", root);
+    put_str(p, "url = secret\n");
+    const char *git[] = {"{\"path\":\".git/config\",\"content\":\"X\"}", "{\"path\":\"./.GIT/config\",\"content\":\"X\"}",
+                         "{\"path\":\"GIT~1/config\",\"content\":\"X\"}"};
+    for (int i = 0; i < 3; i++)
+        for (int k = 0; k < 2; k++) {
+            char *r = hx_tool_run(h, tools[k], git[i]);
+            CHECK(r && strstr(r, "off limits"), ".git is refused");
+            hx_free(r);
+        }
+    char *none = hx_tool_run(h, "search", "{\"pattern\":\"secret\"}");
+    CHECK(none && !*none, "search skips .git");
+    hx_free(none);
+
     /* a link shows its name, not the size of what it points to */
     snprintf(p, sizeof(p), "%s/link", root);
     CHECK(!symlink("/etc/hosts", p), "make link");

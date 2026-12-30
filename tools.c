@@ -94,6 +94,11 @@ int hx_escapes(Minihax *h, const char *full)
 #else
 int hx_escapes(Minihax *h, const char *full) { (void)h; (void)full; return 0; }
 #endif
+/* .git, in any case, and the short name FAT may give it: its files are git's, and a changed one can send work elsewhere */
+static int is_git(const char *s, size_t n)
+{
+    return (n == 4 && !strncasecmp(s, ".git", 4)) || (n > 4 && !strncasecmp(s, "git~", 4));
+}
 static const char *resolve(Minihax *h, const char *raw, char *out, size_t cap)
 {
     if (!raw || !*raw) return "error: missing 'path' argument";
@@ -110,6 +115,7 @@ static const char *resolve(Minihax *h, const char *raw, char *out, size_t cap)
         while (*q && *q != '/') q++;
         size_t cl = (size_t)(q - p);
         if (cl == 2 && p[0] == '.' && p[1] == '.') return "error: path escapes project";
+        if (is_git(p, cl)) return "error: the .git folder is off limits";
         if (cl && !(cl == 1 && p[0] == '.')) {
             /* FAT may drop these at the end of a name, and ".. " would become ".." */
             if (q[-1] == '.' || q[-1] == ' ') return "error: a name cannot end in a dot or a space";
@@ -150,6 +156,10 @@ static int sidecar(const char *s)
     return n >= 8 && (!strcmp(s + n - 8, ".hax.tmp") || !strcmp(s + n - 8, ".hax.old") ||
                      !strcmp(s + n - 8, ".hax.prt"));
 }
+static int hidden(const char *s)
+{
+    return !strcmp(s, ".") || !strcmp(s, "..") || sidecar(s) || is_git(s, strlen(s));
+}
 int hx_read_text(const char *path, HxBuf *out, size_t max)
 {
     FILE *f = fopen(path, "rb"); if (!f) return -2;
@@ -177,7 +187,7 @@ static char *tool_list(Minihax *h, cJSON *a)
     DIR *d = opendir(full); if (!d) return errf("error: cannot list %s: %s", raw, strerror(errno));
     HxBuf out = {0}; struct dirent *de;
     while ((de = readdir(d))) {
-        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..") || sidecar(de->d_name)) continue;
+        if (hidden(de->d_name)) continue;
         char child[MINIHAX_PATH_MAX], line[MINIHAX_PATH_MAX + 64];
         struct stat cs;
         if (snprintf(child, sizeof(child), "%s/%s", full, de->d_name) >= (int)sizeof(child)) continue;
@@ -320,7 +330,7 @@ static int search_dir(Minihax *h, const char *full, const char *rel, const char 
     if (!d) return 0;
     int rc = 0; struct dirent *de;
     while (!rc && !hx_stopped(h) && (de = readdir(d))) {
-        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..") || sidecar(de->d_name)) continue;
+        if (hidden(de->d_name)) continue;
         char child[MINIHAX_PATH_MAX], crel[MINIHAX_PATH_MAX];
         if (snprintf(child, sizeof(child), "%s/%s", full, de->d_name) >= (int)sizeof(child) ||
             snprintf(crel, sizeof(crel), "%s%s%s", rel, *rel ? "/" : "", de->d_name) >=
